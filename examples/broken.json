@@ -1,0 +1,44 @@
+{
+  "documents": [
+    {
+      "id": "p",
+      "revision": "r1",
+      "text": "地表温度正常。测量有误差。"
+    },
+    {
+      "id": "p",
+      "revision": "r2",
+      "text": "地表温度异常。测量有误差。"
+    }
+  ],
+  "chunks": [
+    {
+      "id": "c1",
+      "doc": "p",
+      "revision": "r1",
+      "start": 0,
+      "end": 7
+    },
+    {
+      "id": "c2",
+      "doc": "p",
+      "revision": "r2",
+      "start": 0,
+      "end": 7
+    }
+  ],
+  "retrieved": [
+    "c1"
+  ],
+  "citations": [
+    {
+      "id": "cite1",
+      "chunk": "c1",
+      "doc": "p",
+      "revision": "r2",
+      "start": 0,
+      "end": 6,
+      "quote": "地表温度正常"
+    }
+  ]
+}

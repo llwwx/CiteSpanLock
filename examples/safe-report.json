@@ -1,0 +1,11 @@
+{
+  "pass": true,
+  "citations": [
+    {
+      "citation": "cite1",
+      "chunk": "c1",
+      "issues": []
+    }
+  ],
+  "offset_unit": "codepoint"
+}

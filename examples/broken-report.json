@@ -1,0 +1,14 @@
+{
+  "pass": false,
+  "citations": [
+    {
+      "citation": "cite1",
+      "chunk": "c1",
+      "issues": [
+        "chunk_revision_mismatch",
+        "quote_mismatch"
+      ]
+    }
+  ],
+  "offset_unit": "codepoint"
+}
