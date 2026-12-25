@@ -1,5 +1,7 @@
-import unittest, json
+import json
+import unittest
 from pathlib import Path
+
 from citespanlock import audit
 
 
@@ -12,9 +14,7 @@ class Test(unittest.TestCase):
         self.assertTrue(audit(f())["pass"])
 
     def test_revision(self):
-        self.assertIn(
-            "chunk_revision_mismatch", audit(f("broken"))["citations"][0]["issues"]
-        )
+        self.assertIn("chunk_revision_mismatch", audit(f("broken"))["citations"][0]["issues"])
 
     def test_wrong_quote(self):
         b = f()

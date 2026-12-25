@@ -6,6 +6,8 @@ def index(rows, key):
         raise ValueError("expected list")
     out = {}
     for r in rows:
+        if not isinstance(r, dict) or not isinstance(r.get("id"), str) or not r["id"]:
+            raise ValueError("nonempty record ID required")
         k = key(r)
         if k in out:
             raise ValueError("duplicate record identity")
@@ -31,7 +33,38 @@ def slice_text(text, r, unit):
     return part
 
 
+def _unique_object(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key}")
+        obj[key] = value
+    return obj
+
+
+def _finite_number(token):
+    import math
+
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError("nonfinite JSON number")
+    return value
+
+
+def _read_json(text):
+    import json
+
+    return json.loads(
+        text,
+        object_pairs_hook=_unique_object,
+        parse_constant=_finite_number,
+        parse_float=_finite_number,
+    )
+
+
 def audit(b):
+    if not isinstance(b, dict):
+        raise ValueError("JSON object required")
     unit = b.get("offset_unit", "codepoint")
     if unit not in ("codepoint", "utf8_byte"):
         raise ValueError("unknown offset unit")
@@ -41,14 +74,10 @@ def audit(b):
     if not cites:
         raise ValueError("no citations to audit")
     retrieved = b["retrieved"]
-    if not isinstance(retrieved, list) or not all(
-        isinstance(x, str) for x in retrieved
-    ):
+    if not isinstance(retrieved, list) or not all(isinstance(x, str) for x in retrieved):
         raise ValueError("retrieved must contain chunk IDs")
     for key, x in docs.items():
-        if not all(isinstance(s, str) and s for s in key) or not isinstance(
-            x["text"], str
-        ):
+        if not all(isinstance(s, str) and s for s in key) or not isinstance(x["text"], str):
             raise ValueError("invalid doc record")
     for k, c in chunks.items():
         d = docs.get((c["doc"], c["revision"]))
@@ -60,6 +89,10 @@ def audit(b):
         raise ValueError("unknown retrieved chunk")
     rows = []
     for key, c in cites.items():
+        if not all(
+            isinstance(c.get(k), str) and c[k] for k in ("chunk", "doc", "revision")
+        ) or not isinstance(c.get("quote"), str):
+            raise ValueError("invalid citation record")
         issues = []
         ch = chunks.get(c["chunk"])
         doc = docs.get((c["doc"], c["revision"]))
@@ -86,24 +119,34 @@ def audit(b):
     }
 
 
+__version__ = "0.2.1"
+
+
 def main(argv=None):
-    import argparse, json, sys
+    import argparse
+    import json
+    import sys
     from pathlib import Path
 
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--version", action="version", version=f"citespanlock {__version__}")
+    output = p.add_mutually_exclusive_group()
+    output.add_argument("--summary", action="store_true", help="Print a one-line verdict")
+    output.add_argument("--json", action="store_true", help="Print the full JSON report (default)")
     p.add_argument("bundle", type=Path)
     a = p.parse_args(argv)
     try:
         if a.bundle.stat().st_size > 16_000_000:
             raise ValueError("input exceeds 16 MB")
-        b = json.loads(
-            a.bundle.read_text(encoding="utf-8"),
-            parse_constant=lambda x: (_ for _ in ()).throw(
-                ValueError("nonfinite number")
-            ),
-        )
+        b = _read_json(a.bundle.read_text(encoding="utf-8"))
         r = audit(b)
-        print(json.dumps(r, indent=2, ensure_ascii=True, allow_nan=False))
+        if a.summary:
+            verdict = "PASS" if r["pass"] else "REVIEW"
+            print(
+                f"{verdict}  citations={len(r['citations'])}  issues={sum(len(c['issues']) for c in r['citations'])}"
+            )
+        else:
+            print(json.dumps(r, indent=2, ensure_ascii=True, allow_nan=False))
         return 0 if r["pass"] else 1
     except (
         ValueError,

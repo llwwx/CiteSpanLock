@@ -1,34 +1,130 @@
-# CiteSpanLock
+<p align="center">
+  <img src="assets/banner.svg" alt="CiteSpanLock · Retrieval  /  Citations" width="960">
+</p>
 
-![Actual positive/negative fixture demo](assets/demo.png)
+<h1 align="center">CiteSpanLock</h1>
 
-**Bind AI citations to exact retrieved source spans and immutable revision IDs.**
+<p align="center"><strong>Trace a quote to its exact source revision.</strong></p>
 
-## Why
-A citation may point to the right filename but the wrong revision or an unretrieved paragraph. Check the exact source slice, retrieval record and claimed quotation without calling another model.
+<p align="center"><img src="assets/badges.svg" alt="Python 3.10+ · Dependencies 0 · Version 0.2.1 · Ruff 0.17.8 · License 0BSD" width="632"></p>
 
-```sh
-python citespanlock.py examples/safe.json
-python citespanlock.py examples/broken.json
+<p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="examples/">Examples</a> · <a href="tests/">Tests</a></p>
+
+[Quick start](#quick-start) · [Integration](#integration) · [Data contract](#data-contract) · [CLI reference](#cli-reference) · [Scope and limits](#scope-and-limits) · [Development and verification](#development-and-verification)
+
+## Why CiteSpanLock?
+
+The retrieved chunk `c1` says “地表温度正常”. Change the cited revision from `r1` to `r2` and the same offsets say “地表温度异常”. The checker reports both the revision conflict and the altered quotation.
+
+- The source was edited between retrieval and publication.
+- A matching sentence exists elsewhere in the document, outside the retrieved chunk.
+- A tokenizer emits UTF-8 byte positions and the caller treats them as character offsets.
+
+![The same offsets in two revisions](assets/concept.svg)
+
+## Quick start
+
+From the repository root, use Python 3.10+ · standard library only.
+
+```bash
+python -m pip install .
+citespanlock examples/safe.json --summary
+python -m citespanlock examples/safe.json --json
 ```
-Bundle: documents [{id,revision,text}], chunks [{id,doc,revision,start,end}], retrieved [chunk IDs], citations [{id,chunk,doc,revision,start,end,quote}]. All offsets are zero-based Python Unicode code points, half-open, from the original text; no normalization. Report false quote, wrong revision, out-of-window span or unavailable retrieval record. A passing citation is source provenance, not semantic entitlement or trustworthiness of the document. Related [OWASP citation integrity](https://github.com/OWASP/AISVS/blob/main/1.0/research/chapters/C07-Model-Behavior/C07-04-Source-Attribution-Citation-Integrity.md).
 
-中文：RAG 引用必须来自真实检索到的文档版本、片段范围和原文。拒绝把相同文本从另一个未检索片段冒充证据，不判断论述本身是否正确。
+To exercise a deliberate failure directly from the checkout, run the next command. Exit `1` is expected. Omit `--summary` for the full JSON report.
 
-## Development
+```bash
+python citespanlock.py examples/broken.json --summary
+```
 
-Run `python -m unittest discover -s tests -v` from this directory. Install from this checkout with `python -m pip install .` to use `citespanlock`. Not a published registry package. License: 0BSD.
+![Recorded CLI output and exit codes for CiteSpanLock](assets/demo.svg)
 
-## Release example
+[Passing report](examples/safe-report.json) · [Failing report](examples/broken-report.json) · [Original plot](assets/demo.png). Both controls use synthetic data.
 
-Actual CLI output is saved in `examples/safe-report.json` and `examples/broken-report.json`. The demos deliberately exercise positive and negative cases; these are synthetic fixtures, not performance benchmarks. Both exit codes are tested.
+## Integration
 
-GitHub Actions builds the sdist and wheel on Linux, macOS and Windows (Python 3.11/3.12), installs the wheel and verifies the console entry point outside the source tree. Hosted CI has not run yet. For a local release check, use a fresh virtual environment: install `build`, run `python -m build`, then `python tools/check_release.py --install` and the tests from the repository root.
+The checker indexes documents by `(id, revision)`, validates each chunk against the original text, then checks each citation against both the retrieval log and its source. Slices are zero-based and half-open. A byte slice must decode cleanly. There is no whitespace or Unicode normalization.
 
-## v0.2.0 improvements
+```python
+import json
+from pathlib import Path
+from citespanlock import audit
 
-Supports explicit offsets as Unicode code points (default) or UTF-8 bytes; rejects split multibyte characters. Optional captured chunk text must match the declared source slice exactly. 支持 UTF-8 字节位置和检索片段原文一致性。
+bundle = json.loads(Path("examples/broken.json").read_text(encoding="utf-8"))
+row = audit(bundle)["citations"][0]
+assert row["issues"] == ["chunk_revision_mismatch", "quote_mismatch"]
+```
 
-### Regenerate the demonstration graphic
+After installing the project in CI, add this step. Replace the control with your own input when auditing a real run.
 
-`python -m pip install matplotlib` then `python assets/render_demo.py`. The included PNG and editable SVG come from the saved local fixture reports, not invented benchmarks.
+```yaml
+- name: Check CiteSpanLock control
+  run: python -m citespanlock examples/safe.json --summary
+```
+
+## Data contract
+
+| Field | Contract |
+|---|---|
+| `documents` | Unique `(id, revision)` pairs with the exact `text`. |
+| `chunks, retrieved` | Chunks name `id, doc, revision, start, end` and optional exact `text`. Retrieval lists known chunk IDs. |
+| `citations` | Nonempty list with unique `id`, `chunk`, `doc`, `revision`, `start`, `end` and `quote`. |
+| `offset_unit` | `codepoint` by default, or `utf8_byte`. The unit applies to the entire bundle. |
+| `issues` | Reports each failed check in citation order. Invalid source chunks invalidate the input. |
+
+First `citations` record from the failing report
+
+```json
+{
+  "citation": "cite1",
+  "chunk": "c1",
+  "issues": [
+    "chunk_revision_mismatch",
+    "quote_mismatch"
+  ]
+}
+```
+
+## CLI reference
+
+| Argument | Behavior |
+|---|---|
+| `bundle` | UTF-8 JSON file up to 16,000,000 bytes. Rejects duplicate keys and nonfinite numbers. |
+| `--summary` | Print a one-line verdict and counts. |
+| `--json` | Print the full report. This is the default. |
+| `--version` | Show the release version. |
+| `-h, --help` | List options and usage. |
+
+| Exit | Meaning |
+|---|---|
+| `0` | Control passed or the requested help or version was displayed. |
+| `1` | A valid run produced findings. |
+| `2` | Invalid arguments, data or input file. |
+
+## Scope and limits
+
+Exact provenance says where the words came from. Readers still need to evaluate the source and decide whether the passage supports the claim.
+
+[OWASP citation integrity](https://github.com/OWASP/AISVS/blob/main/1.0/research/chapters/C07-Model-Behavior/C07-04-Source-Attribution-Citation-Integrity.md)
+
+## Development and verification
+
+Use a fresh environment and a clean `dist/` directory. [CI](.github/workflows/ci.yml) covers Python 3.11 and 3.12 on Linux, Windows and macOS.
+
+```bash
+python -m pip install build "ruff==0.17.8"
+ruff check .
+ruff format --check .
+python -m build
+python tools/check_release.py --install
+python -m unittest discover -s tests -v
+```
+
+The [release check](tools/check_release.py) runs the installed command from a temporary directory. To regenerate the original plot separately, install `matplotlib` and run `python assets/render_demo.py`. This writes `demo.png` and `fixture-chart.svg` under `assets/`.
+
+[Changelog](CHANGELOG.md) · [GitHub Actions](https://github.com/llwwx/CiteSpanLock/actions/workflows/ci.yml)
+
+## License
+
+[0BSD](LICENSE)
