@@ -21,7 +21,7 @@ def bounds(r, n):
 
 
 def slice_text(text, r, unit):
-    data = text.encode("utf-8") if unit == "utf8_byte" else text
+    data = text.encode("utf-8") if unit == "utf8_byte" and isinstance(text, str) else text
     if not bounds(r, len(data)):
         return None
     part = data[r["start"] : r["end"]]
@@ -31,6 +31,25 @@ def slice_text(text, r, unit):
         except UnicodeDecodeError:
             return None
     return part
+
+
+def _locate(data, quote, chunks):
+    """Bound output and never search outside the retrieved source windows."""
+    result = {"candidates": [], "truncated": False}
+    if not quote:
+        return result
+    needle = quote.encode("utf-8") if isinstance(data, bytes) else quote
+    for chunk in chunks:
+        at = chunk["start"]
+        while (at := data.find(needle, at, chunk["end"])) != -1:
+            if len(result["candidates"]) == 5:
+                result["truncated"] = True
+                return result
+            result["candidates"].append(
+                {"chunk": chunk["id"], "start": at, "end": at + len(needle)}
+            )
+            at += 1
+    return result
 
 
 def _unique_object(pairs):
@@ -62,7 +81,7 @@ def _read_json(text):
     )
 
 
-def audit(b):
+def audit(b, *, locate=False):
     if not isinstance(b, dict):
         raise ValueError("JSON object required")
     unit = b.get("offset_unit", "codepoint")
@@ -76,17 +95,26 @@ def audit(b):
     retrieved = b["retrieved"]
     if not isinstance(retrieved, list) or not all(isinstance(x, str) for x in retrieved):
         raise ValueError("retrieved must contain chunk IDs")
+    sources = {}
     for key, x in docs.items():
         if not all(isinstance(s, str) and s for s in key) or not isinstance(x["text"], str):
             raise ValueError("invalid doc record")
+        sources[key] = x["text"].encode("utf-8") if unit == "utf8_byte" else x["text"]
     for k, c in chunks.items():
-        d = docs.get((c["doc"], c["revision"]))
-        if not d or slice_text(d["text"], c, unit) is None:
+        data = sources.get((c["doc"], c["revision"]))
+        part = slice_text(data, c, unit) if data is not None else None
+        if part is None:
             raise ValueError("invalid chunk or character boundary " + str(k))
-        if "text" in c and c["text"] != slice_text(d["text"], c, unit):
+        if "text" in c and c["text"] != part:
             raise ValueError("chunk text does not match source " + str(k))
     if any(k not in chunks for k in retrieved):
         raise ValueError("unknown retrieved chunk")
+    eligible = {}
+    retrieved = dict.fromkeys(retrieved)
+    if locate:
+        for chunk_id in retrieved:
+            item = chunks[chunk_id]
+            eligible.setdefault((item["doc"], item["revision"]), []).append(item)
     rows = []
     for key, c in cites.items():
         if not all(
@@ -95,23 +123,27 @@ def audit(b):
             raise ValueError("invalid citation record")
         issues = []
         ch = chunks.get(c["chunk"])
-        doc = docs.get((c["doc"], c["revision"]))
+        identity = (c["doc"], c["revision"])
+        data = sources.get(identity)
         if not ch:
             issues.append("unknown_chunk")
         elif (ch["doc"], ch["revision"]) != (c["doc"], c["revision"]):
             issues.append("chunk_revision_mismatch")
         if c["chunk"] not in retrieved:
             issues.append("not_retrieved")
-        if not doc:
+        if data is None:
             issues.append("unknown_document_revision")
-        elif slice_text(doc["text"], c, unit) is None:
+        elif (part := slice_text(data, c, unit)) is None:
             issues.append("invalid_span")
         else:
-            if slice_text(doc["text"], c, unit) != c["quote"]:
+            if part != c["quote"]:
                 issues.append("quote_mismatch")
             if ch and not (ch["start"] <= c["start"] < c["end"] <= ch["end"]):
                 issues.append("outside_chunk")
-        rows.append({"citation": key, "chunk": c["chunk"], "issues": issues})
+        row = {"citation": key, "chunk": c["chunk"], "issues": issues}
+        if issues and locate:
+            row.update(_locate(data, c["quote"], eligible.get(identity, ())))
+        rows.append(row)
     return {
         "pass": all(not x["issues"] for x in rows),
         "citations": rows,
@@ -133,17 +165,28 @@ def main(argv=None):
     output = p.add_mutually_exclusive_group()
     output.add_argument("--summary", action="store_true", help="Print a one-line verdict")
     output.add_argument("--json", action="store_true", help="Print the full JSON report (default)")
+    p.add_argument(
+        "--locate",
+        action="store_true",
+        help="Show up to five exact quote matches in retrieved chunks of the cited revision",
+    )
     p.add_argument("bundle", type=Path)
     a = p.parse_args(argv)
     try:
         if a.bundle.stat().st_size > 16_000_000:
             raise ValueError("input exceeds 16 MB")
         b = _read_json(a.bundle.read_text(encoding="utf-8"))
-        r = audit(b)
+        r = audit(b, locate=a.locate)
         if a.summary:
             verdict = "PASS" if r["pass"] else "REVIEW"
+            suffix = ""
+            if a.locate:
+                count = sum(len(row.get("candidates", ())) for row in r["citations"])
+                suffix = f"  candidates={count}" + (
+                    "+" if any(row.get("truncated") for row in r["citations"]) else ""
+                )
             print(
-                f"{verdict}  citations={len(r['citations'])}  issues={sum(len(c['issues']) for c in r['citations'])}"
+                f"{verdict}  citations={len(r['citations'])}  issues={sum(len(c['issues']) for c in r['citations'])}{suffix}"
             )
         else:
             print(json.dumps(r, indent=2, ensure_ascii=True, allow_nan=False))

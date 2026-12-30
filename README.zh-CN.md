@@ -12,6 +12,18 @@
 
 [快速开始](#快速开始) · [集成方式](#集成方式) · [输入与输出](#输入与输出) · [命令行参考](#命令行参考) · [适用范围与限制](#适用范围与限制) · [开发与验证](#开发与验证)
 
+**一分钟核对引文** · [检索记录](examples/shifted.json) 把“地表温度正常”的起点记成了 `0`。在仓库根目录查找它在已检索片段中的两处真实位置。
+
+```bash
+python citespanlock.py examples/shifted.json --locate --summary
+```
+
+```text
+REVIEW  citations=1  issues=1  candidates=2
+```
+
+退出码为 `1`，原问题仍保留。去掉 `--summary` 可以看到 `[1, 7)` 和 `[9, 15)`，由审稿人判断该引用哪一处。
+
 ## 为什么使用 CiteSpanLock
 
 检索片段 `c1` 写的是“地表温度正常”。把引用版本从 `r1` 改成 `r2`，同样的偏移位置就变成“地表温度异常”。检查器会同时指出版本冲突和引文不符。
@@ -63,6 +75,10 @@ assert row["issues"] == ["chunk_revision_mismatch", "quote_mismatch"]
   run: python -m citespanlock examples/safe.json --summary
 ```
 
+### 定位错位的引文
+
+调用 `audit(bundle, locate=True)` 或加上 `--locate`。每个有问题的引用会增加 `candidates`（片段 ID、起点、终点）和 `truncated`。搜索仅限指定文档与版本，按检索顺序对片段 ID 去重，逐片段查找原文，包括重叠命中。不同片段可能覆盖同一处原文。每条引用最多显示 5 个候选位置，汇总数字末尾的 `+` 表示还有更多命中。空引文没有候选，偏移沿用输入单位，报告不复制原文。
+
 ## 输入与输出
 
 | 字段 | 约束与含义 |
@@ -91,6 +107,7 @@ assert row["issues"] == ["chunk_revision_mismatch", "quote_mismatch"]
 | 参数 | 作用 |
 |---|---|
 | `bundle` | UTF-8 JSON 文件，最多 16,000,000 字节，拒绝重复键和非有限数。 |
+| `--locate` | 给出待复核引用的候选位置，保留原有判定。 |
 | `--summary` | 输出一行结论和统计量。 |
 | `--json` | 输出完整报告，默认采用此格式。 |
 | `--version` | 显示版本号。 |

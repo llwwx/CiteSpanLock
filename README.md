@@ -12,6 +12,18 @@
 
 [Quick start](#quick-start) · [Integration](#integration) · [Data contract](#data-contract) · [CLI reference](#cli-reference) · [Scope and limits](#scope-and-limits) · [Development and verification](#development-and-verification)
 
+**One-minute citation review** · The [retrieval log](examples/shifted.json) says `地表温度正常` starts at offset `0`. Find both actual occurrences in the retrieved passage.
+
+```bash
+python citespanlock.py examples/shifted.json --locate --summary
+```
+
+```text
+REVIEW  citations=1  issues=1  candidates=2
+```
+
+Exit `1` keeps the finding open. Drop `--summary` to inspect `[1, 7)` and `[9, 15)`. Only a reviewer can decide which occurrence supports the claim.
+
 ## Why CiteSpanLock?
 
 The retrieved chunk `c1` says “地表温度正常”. Change the cited revision from `r1` to `r2` and the same offsets say “地表温度异常”. The checker reports both the revision conflict and the altered quotation.
@@ -63,6 +75,10 @@ After installing the project in CI, add this step. Replace the control with your
   run: python -m citespanlock examples/safe.json --summary
 ```
 
+### Inspect a shifted quote
+
+Pass `locate=True` to `audit(bundle)` or add `--locate`. Each failed citation gains `candidates` (chunk ID, start, end) and `truncated`. Search uses the declared document and revision, unique retrieved chunk IDs in retrieval order and exact, overlapping matches within each chunk. Separate chunks may expose the same span. The limit is five candidates per citation. A trailing `+` on the summary count signals omitted matches. Empty quotes have no candidates. Offsets stay in the input unit and no text is copied into the report.
+
 ## Data contract
 
 | Field | Contract |
@@ -91,6 +107,7 @@ First `citations` record from the failing report
 | Argument | Behavior |
 |---|---|
 | `bundle` | UTF-8 JSON file up to 16,000,000 bytes. Rejects duplicate keys and nonfinite numbers. |
+| `--locate` | Include candidate spans for findings without changing pass/fail. |
 | `--summary` | Print a one-line verdict and counts. |
 | `--json` | Print the full report. This is the default. |
 | `--version` | Show the release version. |

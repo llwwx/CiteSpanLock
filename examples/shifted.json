@@ -1,0 +1,32 @@
+{
+  "documents": [
+    {
+      "id": "log",
+      "revision": "v1",
+      "text": "前地表温度正常。后地表温度正常。"
+    }
+  ],
+  "chunks": [
+    {
+      "id": "window",
+      "doc": "log",
+      "revision": "v1",
+      "start": 0,
+      "end": 16
+    }
+  ],
+  "retrieved": [
+    "window"
+  ],
+  "citations": [
+    {
+      "id": "note",
+      "chunk": "window",
+      "doc": "log",
+      "revision": "v1",
+      "quote": "地表温度正常",
+      "start": 0,
+      "end": 6
+    }
+  ]
+}

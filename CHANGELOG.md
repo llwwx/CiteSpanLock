@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Find exact quote offsets in retrieved chunks of the declared revision with --locate. Preserve findings even for a unique match.
+
+
 ## 0.2.1
 
 - Pin verified GitHub Actions revisions and standard runner labels.
