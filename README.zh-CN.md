@@ -1,18 +1,12 @@
-<p align="center">
-  <img src="assets/banner.zh-CN.svg" alt="CiteSpanLock · 检索  /  引文溯源" width="960">
-</p>
-
 <h1 align="center">CiteSpanLock</h1>
 
-<p align="center"><strong>把引文定位到检索时的原始版本。</strong></p>
-
-<p align="center"><img src="assets/badges.zh-CN.svg" alt="Python 3.10+ · 运行依赖 0 · 版本 0.2.1 · Ruff 0.17.8 · 许可 0BSD" width="540"></p>
+<p align="center"><strong>核对引文时，回到检索器当时读到的版本。</strong></p>
 
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong> · <a href="examples/">示例</a> · <a href="tests/">测试</a></p>
 
-[快速开始](#快速开始) · [集成方式](#集成方式) · [输入与输出](#输入与输出) · [命令行参考](#命令行参考) · [适用范围与限制](#适用范围与限制) · [开发与验证](#开发与验证)
+<p align="center"><img src="assets/banner.zh-CN.svg" alt="同一句六字引文出现在检索窗口的偏移 1 和 9 处。" width="960"></p>
 
-**一分钟核对引文** · [检索记录](examples/shifted.json) 把“地表温度正常”的起点记成了 `0`。在仓库根目录查找它在已检索片段中的两处真实位置。
+**一分钟核对错位引文**  ·  [检索记录](examples/shifted.json) 把“地表温度正常”的起点写成了 `0`。原文中这句话出现两次，都不从这里开始。在仓库根目录用 Python 3.10+ 运行。
 
 ```bash
 python citespanlock.py examples/shifted.json --locate --summary
@@ -22,7 +16,11 @@ python citespanlock.py examples/shifted.json --locate --summary
 REVIEW  citations=1  issues=1  candidates=2
 ```
 
-退出码为 `1`，原问题仍保留。去掉 `--summary` 可以看到 `[1, 7)` 和 `[9, 15)`，由审稿人判断该引用哪一处。
+退出码 `1` 表示仍需复核。去掉 `--summary` 即可查看候选区间 `[1, 7)` 和 `[9, 15)`。对照前后文再决定引用哪一处。
+
+<p align="center"><img src="assets/badges.zh-CN.svg" alt="Python 3.10+ · 运行依赖 0 · 版本 0.2.1 · Ruff 0.17.8 · 许可 0BSD" width="531"></p>
+
+[快速开始](#快速开始) · [集成方式](#集成方式) · [输入与输出](#输入与输出) · [命令行参考](#命令行参考) · [适用范围与限制](#适用范围与限制) · [开发与验证](#开发与验证)
 
 ## 为什么使用 CiteSpanLock
 
@@ -32,7 +30,7 @@ REVIEW  citations=1  issues=1  candidates=2
 - 引文在文档中确实存在，但位于检索片段之外。
 - 分词器导出 UTF-8 字节偏移，调用方却把它当字符位置。
 
-![两个版本，同一段偏移](assets/concept.zh-CN.svg)
+![第 4 号字符从“正”改成“异”，温度状态发生变化。](assets/concept.zh-CN.svg)
 
 ## 快速开始
 
@@ -50,7 +48,7 @@ python -m citespanlock examples/safe.json --json
 python citespanlock.py examples/broken.json --summary
 ```
 
-![实测命令行输出与退出码 · CiteSpanLock](assets/demo.zh-CN.svg)
+![三次命令行核查分别对照原文、版本变化和偏移错位。](assets/demo.zh-CN.svg)
 
 [通过报告](examples/safe-report.json) · [失败报告](examples/broken-report.json) · [原始图表](assets/demo.png)。对照案例使用合成数据。
 

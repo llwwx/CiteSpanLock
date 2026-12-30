@@ -1,18 +1,12 @@
-<p align="center">
-  <img src="assets/banner.svg" alt="CiteSpanLock · Retrieval  /  Citations" width="960">
-</p>
-
 <h1 align="center">CiteSpanLock</h1>
 
-<p align="center"><strong>Trace a quote to its exact source revision.</strong></p>
-
-<p align="center"><img src="assets/badges.svg" alt="Python 3.10+ · Dependencies 0 · Version 0.2.1 · Ruff 0.17.8 · License 0BSD" width="632"></p>
+<p align="center"><strong>Verify a quote against the exact revision your retriever read.</strong></p>
 
 <p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="examples/">Examples</a> · <a href="tests/">Tests</a></p>
 
-[Quick start](#quick-start) · [Integration](#integration) · [Data contract](#data-contract) · [CLI reference](#cli-reference) · [Scope and limits](#scope-and-limits) · [Development and verification](#development-and-verification)
+<p align="center"><img src="assets/banner.svg" alt="The same six characters occur twice in window at offsets 1 and 9." width="960"></p>
 
-**One-minute citation review** · The [retrieval log](examples/shifted.json) says `地表温度正常` starts at offset `0`. Find both actual occurrences in the retrieved passage.
+**Try a shifted citation**  ·  The [retrieval log](examples/shifted.json) places `地表温度正常` at character 0. It appears twice, and neither match starts there. Run this from the checkout with Python 3.10+.
 
 ```bash
 python citespanlock.py examples/shifted.json --locate --summary
@@ -22,7 +16,11 @@ python citespanlock.py examples/shifted.json --locate --summary
 REVIEW  citations=1  issues=1  candidates=2
 ```
 
-Exit `1` keeps the finding open. Drop `--summary` to inspect `[1, 7)` and `[9, 15)`. Only a reviewer can decide which occurrence supports the claim.
+Exit `1` leaves the finding open. Drop `--summary` to see the candidate spans `[1, 7)` and `[9, 15)`. Check the surrounding sentences before choosing one.
+
+<p align="center"><img src="assets/badges.svg" alt="Python 3.10+ · Dependencies 0 · Version 0.2.1 · Ruff 0.17.8 · License 0BSD" width="635"></p>
+
+[Quick start](#quick-start) · [Integration](#integration) · [Data contract](#data-contract) · [CLI reference](#cli-reference) · [Scope and limits](#scope-and-limits) · [Development and verification](#development-and-verification)
 
 ## Why CiteSpanLock?
 
@@ -32,7 +30,7 @@ The retrieved chunk `c1` says “地表温度正常”. Change the cited revisio
 - A matching sentence exists elsewhere in the document, outside the retrieved chunk.
 - A tokenizer emits UTF-8 byte positions and the caller treats them as character offsets.
 
-![The same offsets in two revisions](assets/concept.svg)
+![At character 4, revision r2 replaces 正 with 异.](assets/concept.svg)
 
 ## Quick start
 
@@ -50,7 +48,7 @@ To exercise a deliberate failure directly from the checkout, run the next comman
 python citespanlock.py examples/broken.json --summary
 ```
 
-![Recorded CLI output and exit codes for CiteSpanLock](assets/demo.svg)
+![Three CLI runs compare an unchanged, revised and shifted citation.](assets/demo.svg)
 
 [Passing report](examples/safe-report.json) · [Failing report](examples/broken-report.json) · [Original plot](assets/demo.png). Both controls use synthetic data.
 
